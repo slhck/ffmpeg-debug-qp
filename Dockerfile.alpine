@@ -3,7 +3,7 @@
 # Used for GitHub Releases - produces portable Linux binaries
 # =============================================================================
 
-ARG FFMPEG_VERSION=8.0.1
+ARG FFMPEG_VERSION=9.1
 
 # =============================================================================
 # Stage 1: Base builder image with Alpine and build tools

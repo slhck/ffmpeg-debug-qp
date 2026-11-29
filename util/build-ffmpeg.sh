@@ -13,7 +13,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="${SCRIPT_DIR}/.."
 FFMPEG_DIR="${PROJECT_ROOT}/external/ffmpeg"
-FFMPEG_VERSION="${FFMPEG_VERSION:-8.0.1}"
+FFMPEG_VERSION="${FFMPEG_VERSION:-9.1}"
 
 usage() {
     echo "Usage: $0 [options]"

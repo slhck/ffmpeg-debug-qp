@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 env:
-  FFMPEG_VERSION: '8.0.1'
+  FFMPEG_VERSION: '9.1'
 
 jobs:
   # ============================================
