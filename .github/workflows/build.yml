@@ -1,14 +1,13 @@
 #
 # Build static binaries for Linux and macOS
-# Runs on all branches; creates release assets on tags
+# Validate pull requests and attach binaries to published releases
 #
 name: Build
 
 on:
   pull_request:
-  push:
-    tags:
-      - 'v*'
+  release:
+    types: [published]
 
 # Cancel in-progress runs for the same PR
 concurrency:
@@ -16,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   FFMPEG_VERSION: '9.1'
@@ -40,16 +39,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Build static binary in Alpine Docker
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: Dockerfile.alpine
@@ -73,7 +74,7 @@ jobs:
           ./dist/${{ matrix.artifact_name }} --help || true
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.artifact_name }}
           path: ./dist/${{ matrix.artifact_name }}
@@ -88,13 +89,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install build dependencies
         run: brew install nasm
 
       - name: Cache FFmpeg source
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: external/ffmpeg-${{ env.FFMPEG_VERSION }}.tar.xz
           key: ffmpeg-source-${{ env.FFMPEG_VERSION }}
@@ -108,7 +111,7 @@ jobs:
           fi
 
       - name: Cache FFmpeg build
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache-ffmpeg
         with:
           path: external/ffmpeg
@@ -126,7 +129,7 @@ jobs:
       - name: Build ffmpeg_debug_qp
         run: |
           cmake -B build -DUSE_VENDORED_FFMPEG=ON
-          cmake --build build -- -j${MAKE_JOBS}
+          cmake --build build -- -j"${MAKE_JOBS}"
 
       - name: Verify binary
         run: |
@@ -144,7 +147,7 @@ jobs:
           chmod +x dist/ffmpeg_debug_qp-darwin-x86_64
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ffmpeg_debug_qp-darwin-x86_64
           path: dist/ffmpeg_debug_qp-darwin-x86_64
@@ -159,13 +162,15 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install build dependencies
         run: brew install nasm
 
       - name: Cache FFmpeg source
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: external/ffmpeg-${{ env.FFMPEG_VERSION }}.tar.xz
           key: ffmpeg-source-${{ env.FFMPEG_VERSION }}
@@ -179,7 +184,7 @@ jobs:
           fi
 
       - name: Cache FFmpeg build
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache-ffmpeg
         with:
           path: external/ffmpeg
@@ -197,7 +202,7 @@ jobs:
       - name: Build ffmpeg_debug_qp
         run: |
           cmake -B build -DUSE_VENDORED_FFMPEG=ON
-          cmake --build build -- -j${MAKE_JOBS}
+          cmake --build build -- -j"${MAKE_JOBS}"
 
       - name: Verify binary
         run: |
@@ -215,36 +220,37 @@ jobs:
           chmod +x dist/ffmpeg_debug_qp-darwin-arm64
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ffmpeg_debug_qp-darwin-arm64
           path: dist/ffmpeg_debug_qp-darwin-arm64
 
   # ============================================
-  # Create GitHub Release (only on tags)
+  # Attach binaries to the existing GitHub release
   # ============================================
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')
+    permissions:
+      contents: write
     needs: [build-linux, build-macos-intel, build-macos-arm]
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: ./artifacts
           pattern: ffmpeg_debug_qp-*
 
-      - name: Get version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
-
       - name: Prepare release assets
         run: |
-          VERSION=${{ steps.version.outputs.VERSION }}
+          VERSION="${GITHUB_REF_NAME#v}"
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
           mkdir -p release-assets
 
           # Process each platform binary
@@ -273,12 +279,7 @@ jobs:
 
           ls -la release-assets/
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: release-assets/*
-          generate_release_notes: true
-          draft: false
-          prerelease: ${{ contains(github.ref, '-') }}
+      - name: Upload release assets
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" release-assets/*
